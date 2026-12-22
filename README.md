@@ -5,6 +5,9 @@ tecnica avanzata, basata sul widget "Advanced Real-Time Chart" di
 TradingView (RSI, MACD, Bollinger Bands e decine di altri indicatori
 selezionabili direttamente nel grafico).
 
+Lo stesso codice si può impacchettare come app Android con Capacitor
+(vedi [App Android](#app-android-capacitor)).
+
 ## Avvio in locale
 
 ```bash
@@ -14,25 +17,109 @@ npm run dev
 
 Apri l'indirizzo mostrato nel terminale (di solito http://localhost:5173).
 
-## Personalizzare la watchlist
+## Personalizzare la watchlist iniziale
 
-Modifica l'array `WATCHLIST` in `src/App.tsx`. Formato simbolo TradingView:
-`BORSA:TICKER`, ad esempio:
+Modifica l'array `DEFAULT_ITEMS` in `src/App.tsx`: viene usato solo al
+primo avvio, poi le liste sono quelle salvate sul dispositivo e si
+gestiscono dall'app. Formato simbolo TradingView: `BORSA:TICKER`, ad esempio:
 
-- FTSE MIB: `MIL:FTSEMIB`
+- FTSE MIB: `INDEX:FTSEMIB`
 - Apple: `NASDAQ:AAPL`
 - Bitcoin: `BITSTAMP:BTCUSD`
 - EUR/USD: `FX:EURUSD`
 
-Puoi anche digitare un simbolo personalizzato direttamente nell'app.
+Puoi anche cercare o digitare un simbolo personalizzato direttamente nell'app.
 
-## Pubblicazione su GitHub Pages (stesso metodo di Schengen Days Calculator)
+## Script disponibili
 
-1. Crea un repository, es. `app-borsa`
-2. In `vite.config.ts` verifica che `base` sia `/app-borsa/` (nome del repo)
-3. Build: `npm run build` (genera la cartella `dist`)
-4. Pubblica `dist` su GitHub Pages, oppure imposta un workflow GitHub
-   Actions dedicato (consigliato, più affidabile del vecchio metodo)
+| Comando | Cosa fa |
+|---|---|
+| `npm run dev` | server di sviluppo |
+| `npm run build` | build PWA per GitHub Pages (base `/app-borsa/`) |
+| `npm run build:android` | build del bundle per Capacitor (base relativa, senza service worker) |
+| `npm run android:add` | crea la cartella `android/` (solo la prima volta) |
+| `npm run android:sync` | build Capacitor + copia gli asset nel progetto Android |
+| `npm run android:apk` | come `android:sync` + `./gradlew assembleDebug` |
+| `npm run android:open` | apre il progetto in Android Studio |
+
+## Pubblicazione su GitHub Pages
+
+Il workflow `.github/workflows/deploy.yml` pubblica `dist` su GitHub Pages
+a ogni push su `main`. In `vite.config.ts` il `base` della build PWA deve
+restare `/app-borsa/` (nome del repository).
+
+## App Android (Capacitor)
+
+Il progetto Android non è committato: viene generato da Capacitor a partire
+da `capacitor.config.ts` e dal bundle in `dist/`. Se in futuro ti serve
+modificare codice nativo, icone o firma, committa la cartella `android/`:
+il workflow la riusa invece di rigenerarla.
+
+### Requisiti in locale
+
+- Node 22 o superiore (richiesto dalla CLI di Capacitor)
+- JDK 21
+- Android SDK (il modo più semplice è Android Studio)
+
+### Comandi
+
+```bash
+npm install
+npm run android:add   # solo la prima volta: crea android/
+npm run android:apk   # genera l'APK
+```
+
+L'APK finisce in `android/app/build/outputs/apk/debug/app-debug.apk` e si
+installa sul telefono abilitando "installa da origini sconosciute".
+
+Per lavorare in Android Studio: `npm run android:sync && npm run android:open`.
+
+### APK automatico con GitHub Actions
+
+Il workflow `.github/workflows/android-apk.yml` parte su push in `main`,
+sui tag `v*` e manualmente. Per scaricare un APK:
+
+1. Vai su **Actions → APK Android → Run workflow**
+2. Apri la run conclusa e scarica l'artifact `app-borsa-debug-apk`
+
+Sui tag `v*` lo stesso APK viene allegato automaticamente alla release.
+
+### App ID
+
+L'identificativo del pacchetto è `com.micmax1000.appborsa` in
+`capacitor.config.ts`. Cambialo prima del primo caricamento su Google Play:
+dopo la pubblicazione non è più modificabile.
+
+### Firma per Google Play
+
+L'APK del workflow è di debug: si installa sul telefono, ma non è
+pubblicabile. Per firmare una release serve un keystore tuo:
+
+```bash
+keytool -genkey -v -keystore release.keystore -alias app-borsa \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Poi, con la cartella `android/` committata, aggiungi in
+`android/key.properties` i dati del keystore e un `signingConfig` in
+`android/app/build.gradle`, e fai girare `./gradlew bundleRelease` per
+l'AAB da caricare sul Play Console. Tieni il keystore fuori dal repository:
+in CI va letto da un secret in base64.
+
+### Limiti noti dell'app Android
+
+- I widget TradingView sono web: servono connessione e WebView aggiornata.
+- La ricerca simboli chiama `symbol-search.tradingview.com` dal WebView. Se
+  l'endpoint non risponde per la nuova origine, resta l'inserimento manuale
+  del simbolo (già previsto).
+- Il pulsante "condividi" genera un link `?s=` che funziona nella PWA ma non
+  apre l'app nativa. Per gestirlo servirebbero i deep link
+  (`@capacitor/app` + intent filter).
+- Il tasto indietro di Android chiude l'app invece di tornare indietro nei
+  pannelli: si risolve con `@capacitor/app` e un listener su `backButton`.
+- Il progetto generato in CI usa l'icona e la splash di default di Capacitor.
+  Per personalizzarle committa `android/` e sostituisci i file in
+  `android/app/src/main/res/` (oppure usa `@capacitor/assets`).
 
 ## Icone PWA
 
