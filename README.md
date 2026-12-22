@@ -40,6 +40,7 @@ Puoi anche cercare o digitare un simbolo personalizzato direttamente nell'app.
 | `npm run android:add` | crea la cartella `android/` (solo la prima volta) |
 | `npm run android:sync` | build Capacitor + copia gli asset nel progetto Android |
 | `npm run android:apk` | come `android:sync` + `./gradlew assembleDebug` |
+| `npm run android:icons` | genera icone e splash Android da `assets/logo.png` |
 | `npm run android:open` | apre il progetto in Android Studio |
 
 ## Pubblicazione su GitHub Pages
@@ -84,6 +85,22 @@ sui tag `v*` e manualmente. Per scaricare un APK:
 
 Sui tag `v*` lo stesso APK viene allegato automaticamente alla release.
 
+### Icona e splash
+
+`assets/logo.png` (copia di `public/icon-512.png`) è la sorgente unica delle
+icone Android: `npm run android:icons` genera icone adattive e splash nelle
+varie densità dentro `android/app/src/main/res/`. Se cambi l'icona, sostituisci
+quel file (e `public/icon-512.png`, `public/icon-192.png` per la PWA).
+
+### Barre di sistema e schermi con notch
+
+L'app Android usa l'edge-to-edge imposto da Android 15 e successivi: il
+contenuto passa sotto status bar e barra gesture. Il layout lo gestisce con
+`--safe-area-inset-*` (iniettate da `SystemBars`, plugin incluso in Capacitor)
+e con `env(safe-area-inset-*)` come riserva, più `viewport-fit=cover` nel
+meta viewport. Su browser e PWA gli inset valgono `0`, quindi il layout non
+cambia.
+
 ### App ID
 
 L'identificativo del pacchetto è `com.micmax1000.appborsa` in
@@ -117,9 +134,9 @@ in CI va letto da un secret in base64.
   (`@capacitor/app` + intent filter).
 - Il tasto indietro di Android chiude l'app invece di tornare indietro nei
   pannelli: si risolve con `@capacitor/app` e un listener su `backButton`.
-- Il progetto generato in CI usa l'icona e la splash di default di Capacitor.
-  Per personalizzarle committa `android/` e sostituisci i file in
-  `android/app/src/main/res/` (oppure usa `@capacitor/assets`).
+- Il colore delle icone di status bar e barra gesture segue il sistema; per
+  allinearlo al tema chiaro/scuro dell'app servirebbe `SystemBars.setStyle()`
+  chiamato dal JS quando cambia il tema.
 
 ## Icone PWA
 
