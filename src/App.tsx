@@ -8,7 +8,7 @@ type WatchlistItem = { label: string; symbol: string }
 type WatchlistTab = { id: string; name: string; items: WatchlistItem[] }
 type RemoteResult = { symbol: string; label: string; exchange: string }
 type Theme = 'light' | 'dark'
-type MainView = 'chart' | 'multi'
+type MainView = 'chart' | 'compare' | 'more'
 
 // Lista di partenza: usata solo la prima volta, poi l'utente la
 // personalizza dall'app e viene salvata sul dispositivo.
@@ -123,6 +123,114 @@ function labelFromSymbol(symbol: string): string {
   return symbol.includes(':') ? symbol.split(':')[1] : symbol
 }
 
+/* Icone disegnate a mano: niente emoji nella barra */
+function IconShare() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path
+        d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconTheme({ theme }: { theme: Theme }) {
+  if (theme === 'dark') {
+    return (
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path
+          d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function IconChart() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path
+        d="M4 19V9m0 10h16M8 19V5m0 14h0M12 19v-7m4 7V8m4 11v-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function IconCompare() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  )
+}
+
+function IconMore() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.6" fill="currentColor" />
+    </svg>
+  )
+}
+
+function IconExpand() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path
+        d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconCycle() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path
+        d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 function App() {
   const [lists, setLists] = useState<WatchlistTab[]>(loadLists)
   const [activeListId, setActiveListId] = useState<string>(() => loadActiveListId(lists))
@@ -140,8 +248,7 @@ function App() {
 
   const [showSignal, setShowSignal] = useState(false)
   const [showNews, setShowNews] = useState(false)
-  const [showWatchlist, setShowWatchlist] = useState(false)
-  const [showSearch, setShowSearch] = useState(false)
+  const [showSymbolSheet, setShowSymbolSheet] = useState(false)
   const [query, setQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<RemoteResult[]>([])
   const [searching, setSearching] = useState(false)
@@ -176,10 +283,11 @@ function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      setShowSearch(false)
-      setShowWatchlist(false)
+      setShowSymbolSheet(false)
       setShowSignal(false)
       setShowNews(false)
+      setQuery('')
+      setRemoteResults([])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -262,15 +370,15 @@ function App() {
     [recents, symbol]
   )
 
-  const openSearch = () => {
-    setShowSearch(true)
+  const openSymbolSheet = () => {
+    setShowSymbolSheet(true)
     setQuery('')
     setRemoteResults([])
     setTimeout(() => searchInputRef.current?.focus(), 50)
   }
 
-  const closeSearch = () => {
-    setShowSearch(false)
+  const closeSymbolSheet = () => {
+    setShowSymbolSheet(false)
     setQuery('')
     setRemoteResults([])
   }
@@ -279,8 +387,7 @@ function App() {
     const upper = sym.toUpperCase()
     setSymbolState(upper)
     setRecents((prev) => [upper, ...prev.filter((s) => s !== upper)].slice(0, MAX_RECENTS))
-    closeSearch()
-    setShowWatchlist(false)
+    closeSymbolSheet()
     setMainView('chart')
   }
 
@@ -401,6 +508,8 @@ function App() {
     }
   }
 
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+
   return (
     <div className="app">
       <header
@@ -408,32 +517,41 @@ function App() {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <button className="topbar-symbol" onClick={openSearch}>
+        <button className="topbar-symbol" onClick={openSymbolSheet} aria-haspopup="dialog">
           <span className="topbar-symbol-label">{currentLabel}</span>
           <span className="topbar-symbol-full">{symbol}</span>
         </button>
         <div className="topbar-ticker">
           <TickerWidget symbol={symbol} theme={theme} />
         </div>
-        <button
-          className="icon-btn"
-          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          aria-label="Cambia tema"
-        >
-          {theme === 'dark' ? '☀️' : '🌙'}
-        </button>
-        <button className="icon-btn" onClick={shareSymbol} aria-label="Condividi">
-          📤
-        </button>
-        <button className="icon-btn" onClick={openSearch} aria-label="Cerca simbolo">
-          🔍
-        </button>
+        <div className="topbar-actions">
+          <button className="icon-btn" onClick={toggleTheme} aria-label="Cambia tema">
+            <IconTheme theme={theme} />
+          </button>
+          <button className="icon-btn" onClick={shareSymbol} aria-label="Condividi">
+            <IconShare />
+          </button>
+        </div>
       </header>
 
-      <main className="chart-container">
-        {mainView === 'chart' && <TradingViewWidget symbol={symbol} theme={theme} />}
+      <main className="main">
+        {mainView === 'chart' && (
+          <div className="chart-view">
+            <div className="chart-slot">
+              <TradingViewWidget symbol={symbol} theme={theme} />
+            </div>
+            <div className="chart-actions">
+              <button className="action-pill" onClick={() => setShowSignal(true)}>
+                Segnale
+              </button>
+              <button className="action-pill" onClick={() => setShowNews(true)}>
+                News
+              </button>
+            </div>
+          </div>
+        )}
 
-        {mainView === 'multi' && (
+        {mainView === 'compare' && (
           <div className="multi-grid">
             {multiSymbols.map((sym, i) => (
               <div className="multi-cell" key={i}>
@@ -444,7 +562,7 @@ function App() {
                     onClick={() => selectSymbol(sym)}
                     aria-label={`Apri ${labelFromSymbol(sym)} a schermo intero`}
                   >
-                    ⤢
+                    <IconExpand />
                   </button>
                   <button
                     className="multi-cycle-btn"
@@ -454,7 +572,7 @@ function App() {
                     }}
                     aria-label="Cambia simbolo"
                   >
-                    ⟳
+                    <IconCycle />
                   </button>
                 </div>
                 <div className="multi-cell-chart">
@@ -464,145 +582,227 @@ function App() {
             ))}
           </div>
         )}
+
+        {mainView === 'more' && (
+          <div className="more-view">
+            <section className="card">
+              <h2 className="card-title">Aspetto</h2>
+              <button className="setting-row" onClick={toggleTheme} aria-pressed={theme === 'dark'}>
+                <span className="setting-label">Tema scuro</span>
+                <span className="setting-value">{theme === 'dark' ? 'Attivo' : 'Spento'}</span>
+              </button>
+              <button className="setting-row" onClick={shareSymbol}>
+                <span className="setting-label">Condividi {currentLabel}</span>
+                <IconShare />
+              </button>
+            </section>
+
+            <section className="card">
+              <div className="card-head">
+                <h2 className="card-title">Liste</h2>
+                <button className="text-btn" onClick={addList}>
+                  Nuova lista
+                </button>
+              </div>
+
+              <div className="list-tabs">
+                {lists.map((l) => (
+                  <button
+                    key={l.id}
+                    className={`list-tab ${l.id === activeListId ? 'active' : ''}`}
+                    onClick={() => setActiveListId(l.id)}
+                  >
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+              {lists.length > 1 && (
+                <button className="list-delete" onClick={() => deleteList(activeList.id)}>
+                  Elimina la lista "{activeList.name}"
+                </button>
+              )}
+
+              <ul className="watchlist-list">
+                {activeList.items.map((item, index) => (
+                  <li key={item.symbol} className="watchlist-row">
+                    <div className="reorder-col">
+                      <button
+                        className="reorder-btn"
+                        disabled={index === 0}
+                        onClick={() => moveItem(index, -1)}
+                        aria-label="Sposta su"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        className="reorder-btn"
+                        disabled={index === activeList.items.length - 1}
+                        onClick={() => moveItem(index, 1)}
+                        aria-label="Sposta giù"
+                      >
+                        ▼
+                      </button>
+                    </div>
+                    <button
+                      className={`row-main ${item.symbol === symbol ? 'active' : ''}`}
+                      onClick={() => selectSymbol(item.symbol)}
+                    >
+                      <span className="watchlist-item-label">{item.label}</span>
+                      <span className="watchlist-item-symbol">{item.symbol}</span>
+                    </button>
+                    <button
+                      className="watchlist-remove"
+                      onClick={() => removeFromWatchlist(item.symbol)}
+                      aria-label={`Rimuovi ${item.label}`}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+                {activeList.items.length === 0 && <li className="search-hint">Lista vuota.</li>}
+              </ul>
+
+              <button className="primary-btn" onClick={openSymbolSheet}>
+                Aggiungi un simbolo
+              </button>
+            </section>
+
+            <p className="foot-note">
+              Il Segnale e l'analisi tecnica sono indicatori algoritmici basati su medie mobili e
+              oscillatori: non sono consigli di investimento.
+            </p>
+          </div>
+        )}
       </main>
 
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" aria-label="Sezioni">
         <button
-          className={`bottom-nav-item ${mainView === 'chart' && !showWatchlist && !showSignal && !showNews ? 'active' : ''}`}
-          onClick={() => {
-            setMainView('chart')
-            setShowWatchlist(false)
-            setShowSignal(false)
-            setShowNews(false)
-          }}
+          className={`bottom-nav-item ${mainView === 'chart' ? 'active' : ''}`}
+          onClick={() => setMainView('chart')}
+          aria-current={mainView === 'chart' ? 'page' : undefined}
         >
-          <span className="bottom-nav-icon">📈</span>
+          <span className="bottom-nav-icon">
+            <IconChart />
+          </span>
           <span>Grafico</span>
         </button>
         <button
-          className={`bottom-nav-item ${mainView === 'multi' ? 'active' : ''}`}
-          onClick={() => {
-            setMainView('multi')
-            setShowWatchlist(false)
-            setShowSignal(false)
-            setShowNews(false)
-          }}
+          className={`bottom-nav-item ${mainView === 'compare' ? 'active' : ''}`}
+          onClick={() => setMainView('compare')}
+          aria-current={mainView === 'compare' ? 'page' : undefined}
         >
-          <span className="bottom-nav-icon">🔲</span>
-          <span>Multi</span>
+          <span className="bottom-nav-icon">
+            <IconCompare />
+          </span>
+          <span>Confronta</span>
         </button>
         <button
-          className={`bottom-nav-item ${showWatchlist ? 'active' : ''}`}
-          onClick={() => {
-            setShowWatchlist(true)
-            setShowSignal(false)
-            setShowNews(false)
-          }}
+          className={`bottom-nav-item ${mainView === 'more' ? 'active' : ''}`}
+          onClick={() => setMainView('more')}
+          aria-current={mainView === 'more' ? 'page' : undefined}
         >
-          <span className="bottom-nav-icon">☰</span>
-          <span>Watchlist</span>
-        </button>
-        <button
-          className={`bottom-nav-item ${showNews ? 'active' : ''}`}
-          onClick={() => {
-            setShowNews(true)
-            setShowSignal(false)
-            setShowWatchlist(false)
-          }}
-        >
-          <span className="bottom-nav-icon">📰</span>
-          <span>News</span>
-        </button>
-        <button
-          className={`bottom-nav-item ${showSignal ? 'active' : ''}`}
-          onClick={() => {
-            setShowSignal(true)
-            setShowWatchlist(false)
-            setShowNews(false)
-          }}
-        >
-          <span className="bottom-nav-icon">📊</span>
-          <span>Segnale</span>
+          <span className="bottom-nav-icon">
+            <IconMore />
+          </span>
+          <span>Altro</span>
         </button>
       </nav>
 
       <div
-        className={`drawer-overlay ${showWatchlist ? 'open' : ''}`}
-        onClick={() => setShowWatchlist(false)}
+        className={`sheet-overlay ${showSymbolSheet ? 'open' : ''}`}
+        onClick={closeSymbolSheet}
       >
-        <div className="drawer drawer-left" onClick={(e) => e.stopPropagation()}>
-          <div className="drawer-header">
-            <h2>Watchlist</h2>
-            <button
-              className="icon-btn"
-              onClick={() => setShowWatchlist(false)}
-              aria-label="Chiudi"
-            >
+        <div
+          className="sheet-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Scegli un simbolo"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <span className="sheet-grip" aria-hidden="true" />
+          <div className="sheet-head">
+            <span className="sheet-title">Cambia simbolo</span>
+            <button className="icon-btn" onClick={closeSymbolSheet} aria-label="Chiudi">
               ✕
             </button>
           </div>
+          <form className="sheet-search" onSubmit={handleSearchSubmit}>
+            <input
+              ref={searchInputRef}
+              type="search"
+              placeholder="Cerca simbolo o azienda"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Cerca simbolo"
+            />
+          </form>
 
-          <div className="list-tabs">
-            {lists.map((l) => (
-              <button
-                key={l.id}
-                className={`list-tab ${l.id === activeListId ? 'active' : ''}`}
-                onClick={() => setActiveListId(l.id)}
-              >
-                {l.name}
-              </button>
-            ))}
-            <button className="list-tab list-tab-add" onClick={addList} aria-label="Nuova lista">
-              +
-            </button>
-          </div>
-          {lists.length > 1 && (
-            <button className="list-delete" onClick={() => deleteList(activeList.id)}>
-              Elimina la lista "{activeList.name}"
-            </button>
-          )}
-
-          <ul className="watchlist-list">
-            {activeList.items.map((item, index) => (
-              <li key={item.symbol} className="watchlist-row">
-                <div className="reorder-col">
-                  <button
-                    className="reorder-btn"
-                    disabled={index === 0}
-                    onClick={() => moveItem(index, -1)}
-                    aria-label="Sposta su"
-                  >
-                    ▲
-                  </button>
-                  <button
-                    className="reorder-btn"
-                    disabled={index === activeList.items.length - 1}
-                    onClick={() => moveItem(index, 1)}
-                    aria-label="Sposta giù"
-                  >
-                    ▼
-                  </button>
-                </div>
+          <ul className="sheet-list">
+            {filteredWatchlist.length > 0 && (
+              <li className="sheet-section">{activeList.name}</li>
+            )}
+            {filteredWatchlist.map((item) => (
+              <li key={item.symbol}>
                 <button
-                  className={`row-main ${item.symbol === symbol ? 'active' : ''}`}
+                  className={`sheet-row ${item.symbol === symbol ? 'active' : ''}`}
                   onClick={() => selectSymbol(item.symbol)}
                 >
-                  <span className="watchlist-item-label">{item.label}</span>
-                  <span className="watchlist-item-symbol">{item.symbol}</span>
-                </button>
-                <button
-                  className="watchlist-remove"
-                  onClick={() => removeFromWatchlist(item.symbol)}
-                  aria-label={`Rimuovi ${item.label}`}
-                >
-                  ✕
+                  <span className="sheet-row-main">
+                    <span className="watchlist-item-label">{item.label}</span>
+                    <span className="watchlist-item-symbol">{item.symbol}</span>
+                  </span>
                 </button>
               </li>
             ))}
-            {activeList.items.length === 0 && (
-              <li className="search-hint">
-                Lista vuota — aggiungi simboli dalla ricerca 🔍
+
+            {!query.trim() && recentItems.length > 0 && (
+              <>
+                <li className="sheet-section">Recenti</li>
+                {recentItems.map((item) => (
+                  <li key={`recent-${item.symbol}`}>
+                    <button className="sheet-row" onClick={() => selectSymbol(item.symbol)}>
+                      <span className="sheet-row-main">
+                        <span className="watchlist-item-label">{item.label}</span>
+                        <span className="watchlist-item-symbol">{item.symbol}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </>
+            )}
+
+            {query.trim().length >= 2 && (
+              <li className="sheet-section">
+                {searching ? 'Ricerca in corso…' : 'Altri risultati'}
               </li>
+            )}
+            {remoteResults
+              .filter((r) => !isInWatchlist(r.symbol))
+              .map((item) => (
+                <li key={item.symbol} className="sheet-result">
+                  <button className="sheet-row" onClick={() => selectSymbol(item.symbol)}>
+                    <span className="sheet-row-main">
+                      <span className="watchlist-item-label">{item.label}</span>
+                      <span className="watchlist-item-symbol">
+                        {item.symbol} · {item.exchange}
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    className="watchlist-add"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      addToWatchlist(item.symbol, item.label)
+                    }}
+                    aria-label={`Aggiungi ${item.label} alla watchlist`}
+                  >
+                    +
+                  </button>
+                </li>
+              ))}
+
+            {query.trim() && filteredWatchlist.length === 0 && remoteResults.length === 0 && !searching && (
+              <li className="search-hint">Premi Invio per aprire "{query}"</li>
             )}
           </ul>
         </div>
@@ -646,83 +846,6 @@ function App() {
           </div>
           {showNews && <NewsWidget symbol={symbol} theme={theme} />}
         </div>
-      </div>
-
-      <div className={`search-overlay ${showSearch ? 'open' : ''}`}>
-        <form className="search-header" onSubmit={handleSearchSubmit}>
-          <input
-            ref={searchInputRef}
-            type="text"
-            placeholder="Cerca simbolo (es. NASDAQ:TSLA)"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <button type="button" className="icon-btn" onClick={closeSearch} aria-label="Chiudi">
-            ✕
-          </button>
-        </form>
-
-        <ul className="search-results">
-          {!query.trim() && recentItems.length > 0 && (
-            <>
-              <li className="search-section-title">Recenti</li>
-              {recentItems.map((item) => (
-                <li key={`recent-${item.symbol}`}>
-                  <button className="row-main" onClick={() => selectSymbol(item.symbol)}>
-                    <span className="watchlist-item-label">{item.label}</span>
-                    <span className="watchlist-item-symbol">{item.symbol}</span>
-                  </button>
-                </li>
-              ))}
-            </>
-          )}
-
-          {filteredWatchlist.length > 0 && (
-            <li className="search-section-title">{activeList.name}</li>
-          )}
-          {filteredWatchlist.map((item) => (
-            <li key={item.symbol} className="search-result-row">
-              <button className="row-main" onClick={() => selectSymbol(item.symbol)}>
-                <span className="watchlist-item-label">{item.label}</span>
-                <span className="watchlist-item-symbol">{item.symbol}</span>
-              </button>
-            </li>
-          ))}
-
-          {query.trim().length >= 2 && (
-            <li className="search-section-title">
-              {searching ? 'Ricerca in corso…' : 'Altri risultati'}
-            </li>
-          )}
-          {remoteResults
-            .filter((r) => !isInWatchlist(r.symbol))
-            .map((item) => (
-              <li key={item.symbol} className="search-result-row">
-                <button className="row-main" onClick={() => selectSymbol(item.symbol)}>
-                  <span className="watchlist-item-label">{item.label}</span>
-                  <span className="watchlist-item-symbol">
-                    {item.symbol} · {item.exchange}
-                  </span>
-                </button>
-                <button
-                  className="watchlist-add"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    addToWatchlist(item.symbol, item.label)
-                  }}
-                  aria-label={`Aggiungi ${item.label} alla watchlist`}
-                >
-                  +
-                </button>
-              </li>
-            ))}
-
-          {query.trim() && filteredWatchlist.length === 0 && remoteResults.length === 0 && !searching && (
-            <li className="search-hint">
-              Premi Invio per caricare direttamente "{query}"
-            </li>
-          )}
-        </ul>
       </div>
     </div>
   )
