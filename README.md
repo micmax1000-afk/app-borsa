@@ -30,6 +30,21 @@ gestiscono dall'app. Formato simbolo TradingView: `BORSA:TICKER`, ad esempio:
 
 Puoi anche cercare o digitare un simbolo personalizzato direttamente nell'app.
 
+## Interfaccia
+
+La barra in basso ha tre voci:
+
+- **Grafico**: grafico del simbolo attivo; le pillole sotto il grafico aprono
+  Segnale e News.
+- **Confronta**: quattro grafici contemporanei, ognuno con il simbolo
+  successivo e il passaggio a schermo intero.
+- **Altro**: tema, condivisione, gestione di liste e preferiti, aggiunta di
+  simboli.
+
+Per cambiare simbolo tocca il nome in alto: si apre un foglio con ricerca,
+preferiti e recenti. Scorrendo (swipe) sul nome si passa al simbolo
+successivo della lista.
+
 ## Script disponibili
 
 | Comando | Cosa fa |
