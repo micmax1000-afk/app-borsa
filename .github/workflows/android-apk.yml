@@ -47,6 +47,12 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Genera icone e splash Android
+        # Usa assets/logo.png (copia dell'icona PWA) e la genera nelle varie
+        # densità: icone adattive + splash. Cambia solo quell'immagine per
+        # aggiornare l'icona dell'app.
+        run: npm run android:icons
+
       - name: Installa la piattaforma Android richiesta
         # Il runner GitHub ha già l'SDK Android: qui accettiamo le licenze e
         # installiamo solo la piattaforma dichiarata in android/variables.gradle,
