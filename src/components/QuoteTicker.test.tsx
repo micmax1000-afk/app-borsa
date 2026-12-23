@@ -68,6 +68,27 @@ describe('QuoteTicker', () => {
     )
   })
 
+  it('mostra la percentuale come badge senza parentesi', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        close: 150.25,
+        change: 1.5,
+        change_abs: 2.25,
+        currency: 'USD',
+        pricescale: 100
+      })
+    })
+
+    const { container } = render(<QuoteTicker symbol="NASDAQ:AAPL" />)
+
+    await waitFor(() => {
+      expect(container.querySelector('.quote-pct-badge.is-up')).toBeInTheDocument()
+    })
+    expect(container.querySelector('.quote-pct-badge')?.textContent).toBe('+1,50%')
+    expect(container.textContent).not.toContain('(+1,50%)')
+  })
+
   it('mostra Trend negativo per variazione negativa', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
