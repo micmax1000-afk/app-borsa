@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { App as CapacitorApp } from '@capacitor/app'
 import TradingViewWidget from './components/TradingViewWidget'
 import TechnicalAnalysisWidget from './components/TechnicalAnalysisWidget'
 import TickerWidget from './components/TickerWidget'
@@ -509,6 +511,45 @@ function App() {
   }
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+
+  // Tasto indietro di Android: chiude prima il pannello aperto, poi esce.
+  // Il ref evita di riregistrare il listener a ogni cambio di stato, così non
+  // resta una finestra in cui il tasto tornerebbe al comportamento di sistema.
+  const backActionRef = useRef<() => boolean>(() => false)
+  backActionRef.current = () => {
+    if (showSymbolSheet) {
+      closeSymbolSheet()
+      return true
+    }
+    if (showSignal) {
+      setShowSignal(false)
+      return true
+    }
+    if (showNews) {
+      setShowNews(false)
+      return true
+    }
+    return false
+  }
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+
+    let cancelled = false
+    let handle: { remove: () => Promise<void> } | undefined
+
+    CapacitorApp.addListener('backButton', () => {
+      if (!backActionRef.current()) void CapacitorApp.exitApp()
+    }).then((registered) => {
+      if (cancelled) void registered.remove()
+      else handle = registered
+    })
+
+    return () => {
+      cancelled = true
+      void handle?.remove()
+    }
+  }, [])
 
   return (
     <div className="app">
