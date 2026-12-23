@@ -35,6 +35,9 @@ jobs:
       - name: Installa le dipendenze
         run: npm ci
 
+      - name: Test
+        run: npm run test
+
       - name: Build del bundle web in modalità Capacitor
         run: npm run build:android
 

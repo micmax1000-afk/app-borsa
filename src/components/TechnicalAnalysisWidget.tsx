@@ -1,4 +1,5 @@
-import { useEffect, useRef, memo } from 'react'
+import { memo } from 'react'
+import TradingViewWidgetLoader from './TradingViewWidgetLoader'
 
 interface TechnicalAnalysisWidgetProps {
   symbol: string
@@ -15,35 +16,20 @@ interface TechnicalAnalysisWidgetProps {
  * Documentazione: https://www.tradingview.com/widget/technical-analysis/
  */
 function TechnicalAnalysisWidget({ symbol, theme = 'dark' }: TechnicalAnalysisWidgetProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!containerRef.current) return
-    containerRef.current.innerHTML = ''
-
-    const script = document.createElement('script')
-    script.src =
-      'https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js'
-    script.type = 'text/javascript'
-    script.async = true
-    script.innerHTML = JSON.stringify({
-      interval: '1D',
-      width: '100%',
-      isTransparent: false,
-      height: '100%',
-      symbol: symbol,
-      showIntervalTabs: true,
-      locale: 'it',
-      colorTheme: theme
-    })
-
-    containerRef.current.appendChild(script)
-  }, [symbol, theme])
-
   return (
-    <div className="tradingview-widget-container" ref={containerRef}>
-      <div className="tradingview-widget-container__widget" />
-    </div>
+    <TradingViewWidgetLoader
+      scriptSrc="https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js"
+      config={{
+        interval: '1D',
+        width: '100%',
+        isTransparent: false,
+        height: '100%',
+        symbol: symbol,
+        showIntervalTabs: true,
+        locale: 'it',
+        colorTheme: theme
+      }}
+    />
   )
 }
 

@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
         : [
             VitePWA({
               registerType: 'autoUpdate',
-              includeAssets: ['icon-192.png', 'icon-512.png'],
+              includeAssets: ['icon-192.png', 'icon-512.png', 'offline.html'],
               manifest: {
                 name: 'App Borsa - Analisi Tecnica',
                 short_name: 'App Borsa',
@@ -41,6 +41,10 @@ export default defineConfig(({ mode }) => {
                     type: 'image/png'
                   }
                 ]
+              },
+              workbox: {
+                navigateFallback: '/app-borsa/offline.html',
+                navigateFallbackDenylist: [/^\/_/, /\/[^?]*\.[a-zA-Z0-9]+$/]
               }
             })
           ])
