@@ -144,6 +144,9 @@ in CI va letto da un secret in base64.
 - La ricerca simboli chiama `symbol-search.tradingview.com` dal WebView. Se
   l'endpoint non risponde per la nuova origine, resta l'inserimento manuale
   del simbolo (già previsto).
+- La quotazione in barra superiore chiama `scanner.tradingview.com` dal
+  WebView. Se l'endpoint non risponde, la barra resta senza prezzo mentre il
+  resto dell'app continua a funzionare.
 - Il pulsante "condividi" genera un link `?s=` che funziona nella PWA ma non
   apre l'app nativa. Per gestirlo servirebbero i deep link
   (`@capacitor/app` + intent filter).
@@ -161,5 +164,6 @@ l'app sia installabile come PWA (icona quadrata, senza trasparenza).
 ## Note
 
 - I dati del widget TradingView sono gratuiti ma su alcuni mercati/piani
-  possono avere un delay rispetto al tempo reale.
+  possono avere un delay rispetto al tempo reale. La quotazione in barra
+  superiore arriva dallo stesso listino e può avere lo stesso ritardo.
 - Nessun backend, nessuna chiave API richiesta, nessun costo.
