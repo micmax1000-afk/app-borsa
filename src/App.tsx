@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
 import TradingViewWidget from './components/TradingViewWidget'
 import TechnicalAnalysisWidget from './components/TechnicalAnalysisWidget'
-import TickerWidget from './components/TickerWidget'
+import QuoteTicker from './components/QuoteTicker'
 import NewsWidget from './components/NewsWidget'
 
 type WatchlistItem = { label: string; symbol: string }
@@ -563,7 +563,7 @@ function App() {
           <span className="topbar-symbol-full">{symbol}</span>
         </button>
         <div className="topbar-ticker">
-          <TickerWidget symbol={symbol} theme={theme} />
+          <QuoteTicker symbol={symbol} />
         </div>
         <div className="topbar-actions">
           <button className="icon-btn" onClick={toggleTheme} aria-label="Cambia tema">
