@@ -5,72 +5,32 @@ import TradingViewWidget from './components/TradingViewWidget'
 import TechnicalAnalysisWidget from './components/TechnicalAnalysisWidget'
 import QuoteTicker from './components/QuoteTicker'
 import NewsWidget from './components/NewsWidget'
+import ToastContainer from './components/ToastContainer'
+import FocusTrap from './components/FocusTrap'
+import { useWatchlist, DEFAULT_ITEMS } from './hooks/useWatchlist'
+import { useTheme, type Theme } from './hooks/useTheme'
+import { useToast } from './hooks/useToast'
+import { sanitizeSymbol, tickerFromSymbol, stripTags } from './utils/validation'
 
-type WatchlistItem = { label: string; symbol: string }
-type WatchlistTab = { id: string; name: string; items: WatchlistItem[] }
 type RemoteResult = { symbol: string; label: string; exchange: string }
-type Theme = 'light' | 'dark'
+type TradingViewSymbolResult = {
+  symbol?: string
+  prefix?: string
+  exchange?: string
+  description?: string
+}
 type MainView = 'chart' | 'compare' | 'more'
 
-// Lista di partenza: usata solo la prima volta, poi l'utente la
-// personalizza dall'app e viene salvata sul dispositivo.
-// Formato simbolo TradingView: "BORSA:TICKER"
-const DEFAULT_ITEMS: WatchlistItem[] = [
-  { label: 'FTSE MIB', symbol: 'INDEX:FTSEMIB' },
-  { label: 'S&P 500', symbol: 'SP:SPX' },
-  { label: 'Apple', symbol: 'NASDAQ:AAPL' },
-  { label: 'Bitcoin', symbol: 'BITSTAMP:BTCUSD' },
-  { label: 'EUR/USD', symbol: 'FX:EURUSD' }
-]
-
-const STORAGE_LISTS = 'appBorsa:lists'
-const STORAGE_ACTIVE_LIST = 'appBorsa:activeListId'
 const STORAGE_LAST_SYMBOL = 'appBorsa:lastSymbol'
 const STORAGE_RECENTS = 'appBorsa:recents'
-const STORAGE_THEME = 'appBorsa:theme'
 const STORAGE_MULTI = 'appBorsa:multiSymbols'
 const MAX_RECENTS = 8
 
-function makeId() {
-  return Math.random().toString(36).slice(2, 9)
-}
-
-function loadLists(): WatchlistTab[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_LISTS)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
-    }
-    // Migrazione da vecchia struttura a lista singola, se presente
-    const legacy = localStorage.getItem('appBorsa:watchlist')
-    if (legacy) {
-      const items = JSON.parse(legacy)
-      if (Array.isArray(items) && items.length > 0) {
-        return [{ id: 'default', name: 'Preferiti', items }]
-      }
-    }
-  } catch {
-    // ignora
-  }
-  return [{ id: 'default', name: 'Preferiti', items: DEFAULT_ITEMS }]
-}
-
-function loadActiveListId(lists: WatchlistTab[]): string {
-  try {
-    const raw = localStorage.getItem(STORAGE_ACTIVE_LIST)
-    if (raw && lists.some((l) => l.id === raw)) return raw
-  } catch {
-    // ignora
-  }
-  return lists[0].id
-}
-
 function loadLastSymbol(fallback: string): string {
-  // Link condiviso: ?s=BORSA:TICKER ha la precedenza
   try {
     const fromUrl = new URLSearchParams(window.location.search).get('s')
-    if (fromUrl && /^[A-Z0-9_.!:\-/]+$/i.test(fromUrl)) return fromUrl.toUpperCase()
+    const sanitized = fromUrl ? sanitizeSymbol(fromUrl) : null
+    if (sanitized) return sanitized
   } catch {
     // ignora
   }
@@ -93,17 +53,6 @@ function loadRecents(): string[] {
   return []
 }
 
-function loadTheme(): Theme {
-  try {
-    const raw = localStorage.getItem(STORAGE_THEME)
-    if (raw === 'light' || raw === 'dark') return raw
-    if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light'
-  } catch {
-    // ignora
-  }
-  return 'dark'
-}
-
 function loadMultiSymbols(fallback: string[]): string[] {
   try {
     const raw = localStorage.getItem(STORAGE_MULTI)
@@ -117,12 +66,8 @@ function loadMultiSymbols(fallback: string[]): string[] {
   return fallback
 }
 
-function stripTags(text: string): string {
-  return text.replace(/<\/?em>/g, '')
-}
-
 function labelFromSymbol(symbol: string): string {
-  return symbol.includes(':') ? symbol.split(':')[1] : symbol
+  return tickerFromSymbol(symbol)
 }
 
 /* Icone disegnate a mano: niente emoji nella barra */
@@ -234,13 +179,15 @@ function IconCycle() {
 }
 
 function App() {
-  const [lists, setLists] = useState<WatchlistTab[]>(loadLists)
-  const [activeListId, setActiveListId] = useState<string>(() => loadActiveListId(lists))
-  const activeList = lists.find((l) => l.id === activeListId) ?? lists[0]
+  const { lists, activeList, activeListId, addToWatchlist, removeFromWatchlist, moveItem, addList, deleteList, switchList } =
+    useWatchlist()
+  const { theme, toggleTheme } = useTheme()
+  const { toasts, showToast, dismissToast } = useToast()
 
-  const [symbol, setSymbolState] = useState(() => loadLastSymbol(activeList.items[0]?.symbol ?? DEFAULT_ITEMS[0].symbol))
+  const [symbol, setSymbolState] = useState(() =>
+    loadLastSymbol(activeList.items[0]?.symbol ?? DEFAULT_ITEMS[0].symbol)
+  )
   const [recents, setRecents] = useState<string[]>(loadRecents)
-  const [theme, setTheme] = useState<Theme>(loadTheme)
   const [mainView, setMainView] = useState<MainView>('chart')
   const [multiSymbols, setMultiSymbols] = useState<string[]>(() =>
     loadMultiSymbols(
@@ -254,25 +201,27 @@ function App() {
   const [query, setQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<RemoteResult[]>([])
   const [searching, setSearching] = useState(false)
+  const [showAddListDialog, setShowAddListDialog] = useState(false)
+  const [newListName, setNewListName] = useState('')
+  const [listToDelete, setListToDelete] = useState<string | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const touchStartX = useRef<number | null>(null)
 
   // Persistenza
   useEffect(() => {
-    localStorage.setItem(STORAGE_LISTS, JSON.stringify(lists))
-  }, [lists])
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_ACTIVE_LIST, activeListId)
-  }, [activeListId])
-
-  useEffect(() => {
     localStorage.setItem(STORAGE_LAST_SYMBOL, symbol)
   }, [symbol])
 
-  // Rimuove ?s= dall'indirizzo dopo averlo letto, così un ricaricamento
-  // non riporta indietro al simbolo del link
+  useEffect(() => {
+    localStorage.setItem(STORAGE_RECENTS, JSON.stringify(recents))
+  }, [recents])
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_MULTI, JSON.stringify(multiSymbols))
+  }, [multiSymbols])
+
+  // Rimuove ?s= dall'indirizzo dopo averlo letto
   useEffect(() => {
     const url = new URL(window.location.href)
     if (url.searchParams.has('s')) {
@@ -288,6 +237,8 @@ function App() {
       setShowSymbolSheet(false)
       setShowSignal(false)
       setShowNews(false)
+      setShowAddListDialog(false)
+      setListToDelete(null)
       setQuery('')
       setRemoteResults([])
     }
@@ -295,21 +246,7 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_RECENTS, JSON.stringify(recents))
-  }, [recents])
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_THEME, theme)
-    document.body.classList.toggle('theme-light', theme === 'light')
-  }, [theme])
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_MULTI, JSON.stringify(multiSymbols))
-  }, [multiSymbols])
-
-  // Ricerca simboli live su TradingView (best-effort: se il servizio non
-  // risponde per via del browser, restano comunque watchlist + invio manuale)
+  // Ricerca simboli live su TradingView
   useEffect(() => {
     const q = query.trim()
     if (q.length < 2) {
@@ -320,16 +257,14 @@ function App() {
     setSearching(true)
     const timer = setTimeout(() => {
       fetch(
-        `https://symbol-search.tradingview.com/symbol_search/v3/?text=${encodeURIComponent(
-          q
-        )}&hl=1&lang=it&domain=production`,
+        `https://symbol-search.tradingview.com/symbol_search/v3/?text=${encodeURIComponent(q)}&hl=1&lang=it&domain=production`,
         { signal: controller.signal }
       )
         .then((res) => res.json())
         .then((data) => {
           const symbols = (data?.symbols ?? data ?? [])
             .slice(0, 12)
-            .map((item: any) => {
+            .map((item: TradingViewSymbolResult) => {
               const ticker = stripTags(item.symbol || '')
               const exchange = stripTags(item.prefix || item.exchange || '')
               return {
@@ -358,8 +293,7 @@ function App() {
     const q = query.trim().toUpperCase()
     if (!q) return activeList.items
     return activeList.items.filter(
-      (item) =>
-        item.label.toUpperCase().includes(q) || item.symbol.toUpperCase().includes(q)
+      (item) => item.label.toUpperCase().includes(q) || item.symbol.toUpperCase().includes(q)
     )
   }, [query, activeList])
 
@@ -386,9 +320,13 @@ function App() {
   }
 
   const selectSymbol = (sym: string) => {
-    const upper = sym.toUpperCase()
-    setSymbolState(upper)
-    setRecents((prev) => [upper, ...prev.filter((s) => s !== upper)].slice(0, MAX_RECENTS))
+    const sanitized = sanitizeSymbol(sym)
+    if (!sanitized) {
+      showToast('Simbolo non valido', 'error')
+      return
+    }
+    setSymbolState(sanitized)
+    setRecents((prev) => [sanitized, ...prev.filter((s) => s !== sanitized)].slice(0, MAX_RECENTS))
     closeSymbolSheet()
     setMainView('chart')
   }
@@ -396,54 +334,42 @@ function App() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (query.trim()) {
-      selectSymbol(query.trim())
+      const sanitized = sanitizeSymbol(query.trim())
+      if (sanitized) {
+        selectSymbol(sanitized)
+      } else {
+        showToast('Simbolo non valido. Usa il formato BORSA:TICKER', 'error')
+      }
     }
   }
 
-  const updateActiveListItems = (updater: (items: WatchlistItem[]) => WatchlistItem[]) => {
-    setLists((prev) =>
-      prev.map((l) => (l.id === activeListId ? { ...l, items: updater(l.items) } : l))
-    )
+  const handleAddToWatchlist = (sym: string, label: string) => {
+    addToWatchlist(sym, label)
+    showToast(`${label} aggiunto alla watchlist`, 'success')
   }
 
-  const addToWatchlist = (sym: string, label: string) => {
-    const upper = sym.toUpperCase()
-    updateActiveListItems((items) =>
-      items.some((item) => item.symbol === upper) ? items : [...items, { label, symbol: upper }]
-    )
+  const handleRemoveFromWatchlist = (sym: string, label: string) => {
+    removeFromWatchlist(sym)
+    showToast(`${label} rimosso dalla watchlist`, 'info')
   }
 
-  const removeFromWatchlist = (sym: string) => {
-    updateActiveListItems((items) => items.filter((item) => item.symbol !== sym))
-  }
-
-  const moveItem = (index: number, direction: 1 | -1) => {
-    updateActiveListItems((items) => {
-      const target = index + direction
-      if (target < 0 || target >= items.length) return items
-      const copy = [...items]
-      ;[copy[index], copy[target]] = [copy[target], copy[index]]
-      return copy
-    })
-  }
-
-  const addList = () => {
-    const name = window.prompt('Nome della nuova lista:')
-    if (!name || !name.trim()) return
-    const id = makeId()
-    setLists((prev) => [...prev, { id, name: name.trim(), items: [] }])
-    setActiveListId(id)
-  }
-
-  const deleteList = (id: string) => {
-    if (lists.length <= 1) return
-    const list = lists.find((l) => l.id === id)
-    if (!list) return
-    if (!window.confirm(`Eliminare la lista "${list.name}"?`)) return
-    setLists((prev) => prev.filter((l) => l.id !== id))
-    if (activeListId === id) {
-      setActiveListId(lists.find((l) => l.id !== id)?.id ?? lists[0].id)
+  const handleAddList = () => {
+    const id = addList(newListName)
+    if (id) {
+      setShowAddListDialog(false)
+      setNewListName('')
+      showToast(`Lista "${newListName}" creata`, 'success')
+    } else {
+      showToast('Inserisci un nome per la lista', 'error')
     }
+  }
+
+  const confirmDeleteList = () => {
+    if (!listToDelete) return
+    const list = lists.find((l) => l.id === listToDelete)
+    deleteList(listToDelete)
+    setListToDelete(null)
+    if (list) showToast(`Lista "${list.name}" eliminata`, 'info')
   }
 
   const changeSymbolBy = (direction: 1 | -1) => {
@@ -475,7 +401,6 @@ function App() {
       const current = prev[slotIndex]
       const currentIndex = pool.indexOf(current)
       let next = pool[(currentIndex + 1) % pool.length]
-      // evita di duplicare un simbolo già mostrato in un altro riquadro
       let attempts = 0
       while (prev.includes(next) && attempts < pool.length) {
         const i = pool.indexOf(next)
@@ -503,18 +428,14 @@ function App() {
         await navigator.share(shareData)
       } else {
         await navigator.clipboard.writeText(`${shareData.text}\n${shareData.url}`)
-        window.alert('Copiato negli appunti')
+        showToast('Link copiato negli appunti', 'success')
       }
     } catch {
-      // l'utente ha annullato la condivisione: nessuna azione necessaria
+      // l'utente ha annullato la condivisione
     }
   }
 
-  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
-
-  // Tasto indietro di Android: chiude prima il pannello aperto, poi esce.
-  // Il ref evita di riregistrare il listener a ogni cambio di stato, così non
-  // resta una finestra in cui il tasto tornerebbe al comportamento di sistema.
+  // Tasto indietro di Android
   const backActionRef = useRef<() => boolean>(() => false)
   backActionRef.current = () => {
     if (showSymbolSheet) {
@@ -527,6 +448,14 @@ function App() {
     }
     if (showNews) {
       setShowNews(false)
+      return true
+    }
+    if (showAddListDialog) {
+      setShowAddListDialog(false)
+      return true
+    }
+    if (listToDelete) {
+      setListToDelete(null)
       return true
     }
     return false
@@ -641,7 +570,7 @@ function App() {
             <section className="card">
               <div className="card-head">
                 <h2 className="card-title">Liste</h2>
-                <button className="text-btn" onClick={addList}>
+                <button className="text-btn" onClick={() => setShowAddListDialog(true)}>
                   Nuova lista
                 </button>
               </div>
@@ -651,14 +580,14 @@ function App() {
                   <button
                     key={l.id}
                     className={`list-tab ${l.id === activeListId ? 'active' : ''}`}
-                    onClick={() => setActiveListId(l.id)}
+                    onClick={() => switchList(l.id)}
                   >
                     {l.name}
                   </button>
                 ))}
               </div>
               {lists.length > 1 && (
-                <button className="list-delete" onClick={() => deleteList(activeList.id)}>
+                <button className="list-delete" onClick={() => setListToDelete(activeList.id)}>
                   Elimina la lista "{activeList.name}"
                 </button>
               )}
@@ -693,7 +622,7 @@ function App() {
                     </button>
                     <button
                       className="watchlist-remove"
-                      onClick={() => removeFromWatchlist(item.symbol)}
+                      onClick={() => handleRemoveFromWatchlist(item.symbol, item.label)}
                       aria-label={`Rimuovi ${item.label}`}
                     >
                       ✕
@@ -749,145 +678,220 @@ function App() {
         </button>
       </nav>
 
+      {/* Sheet cambia simbolo */}
       <div
         className={`sheet-overlay ${showSymbolSheet ? 'open' : ''}`}
         onClick={closeSymbolSheet}
       >
-        <div
-          className="sheet-panel"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Scegli un simbolo"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <span className="sheet-grip" aria-hidden="true" />
-          <div className="sheet-head">
-            <span className="sheet-title">Cambia simbolo</span>
-            <button className="icon-btn" onClick={closeSymbolSheet} aria-label="Chiudi">
-              ✕
-            </button>
-          </div>
-          <form className="sheet-search" onSubmit={handleSearchSubmit}>
-            <input
-              ref={searchInputRef}
-              type="search"
-              placeholder="Cerca simbolo o azienda"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Cerca simbolo"
-            />
-          </form>
+        <FocusTrap active={showSymbolSheet}>
+          <div
+            className="sheet-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Scegli un simbolo"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="sheet-grip" aria-hidden="true" />
+            <div className="sheet-head">
+              <span className="sheet-title">Cambia simbolo</span>
+              <button className="icon-btn" onClick={closeSymbolSheet} aria-label="Chiudi">
+                ✕
+              </button>
+            </div>
+            <form className="sheet-search" onSubmit={handleSearchSubmit}>
+              <input
+                ref={searchInputRef}
+                type="search"
+                placeholder="Cerca simbolo o azienda"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Cerca simbolo"
+              />
+            </form>
 
-          <ul className="sheet-list">
-            {filteredWatchlist.length > 0 && (
-              <li className="sheet-section">{activeList.name}</li>
-            )}
-            {filteredWatchlist.map((item) => (
-              <li key={item.symbol}>
-                <button
-                  className={`sheet-row ${item.symbol === symbol ? 'active' : ''}`}
-                  onClick={() => selectSymbol(item.symbol)}
-                >
-                  <span className="sheet-row-main">
-                    <span className="watchlist-item-label">{item.label}</span>
-                    <span className="watchlist-item-symbol">{item.symbol}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-
-            {!query.trim() && recentItems.length > 0 && (
-              <>
-                <li className="sheet-section">Recenti</li>
-                {recentItems.map((item) => (
-                  <li key={`recent-${item.symbol}`}>
-                    <button className="sheet-row" onClick={() => selectSymbol(item.symbol)}>
-                      <span className="sheet-row-main">
-                        <span className="watchlist-item-label">{item.label}</span>
-                        <span className="watchlist-item-symbol">{item.symbol}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </>
-            )}
-
-            {query.trim().length >= 2 && (
-              <li className="sheet-section">
-                {searching ? 'Ricerca in corso…' : 'Altri risultati'}
-              </li>
-            )}
-            {remoteResults
-              .filter((r) => !isInWatchlist(r.symbol))
-              .map((item) => (
-                <li key={item.symbol} className="sheet-result">
-                  <button className="sheet-row" onClick={() => selectSymbol(item.symbol)}>
+            <ul className="sheet-list">
+              {filteredWatchlist.length > 0 && (
+                <li className="sheet-section">{activeList.name}</li>
+              )}
+              {filteredWatchlist.map((item) => (
+                <li key={item.symbol}>
+                  <button
+                    className={`sheet-row ${item.symbol === symbol ? 'active' : ''}`}
+                    onClick={() => selectSymbol(item.symbol)}
+                  >
                     <span className="sheet-row-main">
                       <span className="watchlist-item-label">{item.label}</span>
-                      <span className="watchlist-item-symbol">
-                        {item.symbol} · {item.exchange}
-                      </span>
+                      <span className="watchlist-item-symbol">{item.symbol}</span>
                     </span>
-                  </button>
-                  <button
-                    className="watchlist-add"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      addToWatchlist(item.symbol, item.label)
-                    }}
-                    aria-label={`Aggiungi ${item.label} alla watchlist`}
-                  >
-                    +
                   </button>
                 </li>
               ))}
 
-            {query.trim() && filteredWatchlist.length === 0 && remoteResults.length === 0 && !searching && (
-              <li className="search-hint">Premi Invio per aprire "{query}"</li>
-            )}
-          </ul>
-        </div>
+              {!query.trim() && recentItems.length > 0 && (
+                <>
+                  <li className="sheet-section">Recenti</li>
+                  {recentItems.map((item) => (
+                    <li key={`recent-${item.symbol}`}>
+                      <button className="sheet-row" onClick={() => selectSymbol(item.symbol)}>
+                        <span className="sheet-row-main">
+                          <span className="watchlist-item-label">{item.label}</span>
+                          <span className="watchlist-item-symbol">{item.symbol}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </>
+              )}
+
+              {query.trim().length >= 2 && (
+                <li className="sheet-section">
+                  {searching ? 'Ricerca in corso…' : 'Altri risultati'}
+                </li>
+              )}
+              {remoteResults
+                .filter((r) => !isInWatchlist(r.symbol))
+                .map((item) => (
+                  <li key={item.symbol} className="sheet-result">
+                    <button className="sheet-row" onClick={() => selectSymbol(item.symbol)}>
+                      <span className="sheet-row-main">
+                        <span className="watchlist-item-label">{item.label}</span>
+                        <span className="watchlist-item-symbol">
+                          {item.symbol} · {item.exchange}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      className="watchlist-add"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleAddToWatchlist(item.symbol, item.label)
+                      }}
+                      aria-label={`Aggiungi ${item.label} alla watchlist`}
+                    >
+                      +
+                    </button>
+                  </li>
+                ))}
+
+              {query.trim() && filteredWatchlist.length === 0 && remoteResults.length === 0 && !searching && (
+                <li className="search-hint">Premi Invio per aprire "{query}"</li>
+              )}
+            </ul>
+          </div>
+        </FocusTrap>
       </div>
 
+      {/* Pannello segnale */}
       <div
         className={`signal-overlay ${showSignal ? 'open' : ''}`}
         onClick={() => setShowSignal(false)}
       >
-        <div className="signal-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="signal-panel-header">
-            <p className="signal-disclaimer">
-              Indicatore algoritmico basato su medie mobili e oscillatori — non è un consiglio di investimento
-            </p>
-            <button
-              className="signal-close"
-              onClick={() => setShowSignal(false)}
-              aria-label="Chiudi"
-            >
-              ✕
-            </button>
+        <FocusTrap active={showSignal}>
+          <div className="signal-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="signal-panel-header">
+              <p className="signal-disclaimer">
+                Indicatore algoritmico basato su medie mobili e oscillatori — non è un consiglio di investimento
+              </p>
+              <button
+                className="signal-close"
+                onClick={() => setShowSignal(false)}
+                aria-label="Chiudi"
+              >
+                ✕
+              </button>
+            </div>
+            {showSignal && <TechnicalAnalysisWidget symbol={symbol} theme={theme} />}
           </div>
-          {showSignal && <TechnicalAnalysisWidget symbol={symbol} theme={theme} />}
-        </div>
+        </FocusTrap>
       </div>
 
+      {/* Pannello news */}
       <div
         className={`signal-overlay news-overlay ${showNews ? 'open' : ''}`}
         onClick={() => setShowNews(false)}
       >
-        <div className="signal-panel news-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="signal-panel-header">
-            <p className="signal-disclaimer">News · {currentLabel}</p>
-            <button
-              className="signal-close"
-              onClick={() => setShowNews(false)}
-              aria-label="Chiudi"
-            >
-              ✕
-            </button>
+        <FocusTrap active={showNews}>
+          <div className="signal-panel news-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="signal-panel-header">
+              <p className="signal-disclaimer">News · {currentLabel}</p>
+              <button
+                className="signal-close"
+                onClick={() => setShowNews(false)}
+                aria-label="Chiudi"
+              >
+                ✕
+              </button>
+            </div>
+            {showNews && <NewsWidget symbol={symbol} theme={theme} />}
           </div>
-          {showNews && <NewsWidget symbol={symbol} theme={theme} />}
-        </div>
+        </FocusTrap>
       </div>
+
+      {/* Dialog nuova lista */}
+      {showAddListDialog && (
+        <div className="dialog-overlay" onClick={() => setShowAddListDialog(false)}>
+          <FocusTrap active={showAddListDialog}>
+            <div
+              className="dialog-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Nuova lista"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="dialog-title">Nuova lista</h3>
+              <input
+                type="text"
+                className="dialog-input"
+                placeholder="Nome della lista"
+                value={newListName}
+                onChange={(e) => setNewListName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAddList()
+                }}
+                autoFocus
+              />
+              <div className="dialog-actions">
+                <button className="dialog-btn" onClick={() => setShowAddListDialog(false)}>
+                  Annulla
+                </button>
+                <button className="dialog-btn dialog-btn-primary" onClick={handleAddList}>
+                  Crea
+                </button>
+              </div>
+            </div>
+          </FocusTrap>
+        </div>
+      )}
+
+      {/* Dialog confirma eliminazione */}
+      {listToDelete && (
+        <div className="dialog-overlay" onClick={() => setListToDelete(null)}>
+          <FocusTrap active={!!listToDelete}>
+            <div
+              className="dialog-panel"
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Elimina lista"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="dialog-title">Elimina lista</h3>
+              <p className="dialog-text">
+                Eliminare la lista "{lists.find((l) => l.id === listToDelete)?.name}"?
+              </p>
+              <div className="dialog-actions">
+                <button className="dialog-btn" onClick={() => setListToDelete(null)}>
+                  Annulla
+                </button>
+                <button className="dialog-btn dialog-btn-danger" onClick={confirmDeleteList}>
+                  Elimina
+                </button>
+              </div>
+            </div>
+          </FocusTrap>
+        </div>
+      )}
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   )
 }

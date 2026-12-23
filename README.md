@@ -50,6 +50,8 @@ successivo della lista.
 | Comando | Cosa fa |
 |---|---|
 | `npm run dev` | server di sviluppo |
+| `npm run test` | esegue i test unitari (Vitest) |
+| `npm run test:watch` | test in modalità watch |
 | `npm run build` | build PWA per GitHub Pages (base `/app-borsa/`) |
 | `npm run build:android` | build del bundle per Capacitor (base relativa, senza service worker) |
 | `npm run android:add` | crea la cartella `android/` (solo la prima volta) |
@@ -66,10 +68,9 @@ restare `/app-borsa/` (nome del repository).
 
 ## App Android (Capacitor)
 
-Il progetto Android non è committato: viene generato da Capacitor a partire
-da `capacitor.config.ts` e dal bundle in `dist/`. Se in futuro ti serve
-modificare codice nativo, icone o firma, committa la cartella `android/`:
-il workflow la riusa invece di rigenerarla.
+Il progetto Android è committato nella cartella `android/` perché include
+l'intent filter per i deep link (`?s=`). Il workflow la riusa invece di
+rigenerarla.
 
 ### Requisiti in locale
 
@@ -155,9 +156,6 @@ in CI va letto da un secret in base64.
 - La quotazione in barra superiore chiama `scanner.tradingview.com` dal
   WebView. Se l'endpoint non risponde, la barra resta senza prezzo mentre il
   resto dell'app continua a funzionare.
-- Il pulsante "condividi" genera un link `?s=` che funziona nella PWA ma non
-  apre l'app nativa. Per gestirlo servirebbero i deep link
-  (`@capacitor/app` + intent filter).
 - Il colore delle icone di status bar e barra gesture segue il sistema; per
   allinearlo al tema chiaro/scuro dell'app servirebbe `SystemBars.setStyle()`
   chiamato dal JS quando cambia il tema.
@@ -166,6 +164,24 @@ in CI va letto da un secret in base64.
 
 Servono `icon-192.png` e `icon-512.png` nella cartella `public/` perché
 l'app sia installabile come PWA (icona quadrata, senza trasparenza).
+
+## Offline
+
+Quando la connessione manca, la PWA mostra una pagina offline
+(`public/offline.html`) con un pulsante per riprovare. I widget TradingView
+richiedono comunque una connessione attiva per funzionate.
+
+## Cache quotazioni
+
+Le quotazioni nella barra superiore sono cachate in memoria e in
+`localStorage` per 5 minuti, per ridurre le richieste allo scanner
+TradingView.
+
+## Test
+
+I test unitari usano Vitest + Testing Library. Esegui con `npm run test`.
+Coprono le utility di validazione simboli, formattazione quotazioni e il
+componente `QuoteTicker`.
 
 ## Note
 
