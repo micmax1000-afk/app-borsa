@@ -20,6 +20,10 @@ html, body, #root {
   --danger: #ef5350;
   --positive: #26a69a;
   --negative: #ef5350;
+  --positive-bg: rgba(38, 166, 154, 0.16);
+  --negative-bg: rgba(239, 83, 80, 0.16);
+  --positive-badge-text: #4fd1b5;
+  --negative-badge-text: #ff7a76;
 }
 
 body.theme-light {
@@ -33,6 +37,10 @@ body.theme-light {
   --accent-text: #1f4bd8;
   --positive: #067a5f;
   --negative: #c62828;
+  --positive-bg: rgba(6, 122, 95, 0.12);
+  --negative-bg: rgba(198, 40, 40, 0.12);
+  --positive-badge-text: #067a5f;
+  --negative-badge-text: #c62828;
 }
 
 body {
@@ -135,12 +143,57 @@ body {
 
 .quote-change {
   display: flex;
+  align-items: center;
   gap: 6px;
   font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
+}
+
+.quote-change-abs {
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Badge percentuale a pillola: barra superiore e righe delle liste */
+.quote-pct-badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-pct-badge.is-up {
+  background: var(--positive-bg);
+  color: var(--positive-badge-text);
+}
+
+.quote-pct-badge.is-down {
+  background: var(--negative-bg);
+  color: var(--negative-badge-text);
+}
+
+/* Quotazione nelle righe delle liste: prezzo + badge, allineati a destra */
+.quote-badge {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-badge-price {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .quote-ticker.is-up .quote-change {
@@ -249,23 +302,31 @@ body {
 
 .chart-actions {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
-  padding: 6px 10px;
+  padding: 8px 10px;
 }
 
 .action-pill {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 999px;
   padding: 7px 14px;
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .action-pill:active {
   background: var(--surface-2);
+  border-color: var(--accent);
 }
 
 /* Griglia confronto */
@@ -273,16 +334,16 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
-  gap: 4px;
+  gap: 8px;
   height: 100%;
-  padding: 4px;
+  padding: 8px;
 }
 
 .multi-cell {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 12px;
   overflow: hidden;
   min-height: 0;
 }
@@ -291,8 +352,8 @@ body {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px 6px;
-  font-size: 11px;
+  padding: 6px 8px;
+  font-size: 12px;
   font-weight: 600;
   background: var(--surface);
   flex-shrink: 0;
@@ -314,7 +375,7 @@ body {
   border: none;
   color: var(--muted);
   cursor: pointer;
-  padding: 4px;
+  padding: 6px;
 }
 
 .multi-cycle-btn:active {
@@ -444,17 +505,25 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
+  align-items: center;
+  gap: 8px;
   background: none;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text);
   padding: 10px;
   font-size: 13px;
   cursor: pointer;
   text-align: left;
+}
+
+.row-main-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
 }
 
 .row-main.active {
@@ -472,6 +541,10 @@ body {
 .watchlist-item-symbol {
   font-size: 11px;
   color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .watchlist-remove,
@@ -542,10 +615,11 @@ body {
 /* Navigazione in basso */
 .bottom-nav {
   display: flex;
+  gap: 4px;
   flex-shrink: 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 4px 0 max(4px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  padding: 6px 8px max(6px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .bottom-nav-item {
@@ -556,6 +630,7 @@ body {
   gap: 3px;
   background: none;
   border: none;
+  border-radius: 14px;
   color: var(--muted);
   font-size: 12px;
   padding: 6px 4px;
@@ -563,7 +638,9 @@ body {
 }
 
 .bottom-nav-item.active {
+  background: var(--surface-2);
   color: var(--accent-text);
+  font-weight: 600;
 }
 
 .bottom-nav-icon {
@@ -588,6 +665,12 @@ body {
 .sheet-overlay.open {
   background: rgba(0, 0, 0, 0.45);
   pointer-events: auto;
+}
+
+/* Il div di FocusTrap non deve restringere i pannelli a tutta larghezza */
+.sheet-overlay > div,
+.signal-overlay > div {
+  width: 100%;
 }
 
 .sheet-panel {
@@ -677,6 +760,7 @@ body {
 }
 
 .sheet-row-main {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 2px;

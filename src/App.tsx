@@ -4,6 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 import TradingViewWidget from './components/TradingViewWidget'
 import TechnicalAnalysisWidget from './components/TechnicalAnalysisWidget'
 import QuoteTicker from './components/QuoteTicker'
+import QuoteBadge from './components/QuoteBadge'
 import NewsWidget from './components/NewsWidget'
 import ToastContainer from './components/ToastContainer'
 import FocusTrap from './components/FocusTrap'
@@ -173,6 +174,43 @@ function IconCycle() {
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconSignal() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path
+        d="M4 19a9 9 0 1 1 16 0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 19l4.2-5.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="19" r="1.4" fill="currentColor" />
+    </svg>
+  )
+}
+
+function IconNews() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <rect x="3.5" y="5" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M17.5 9H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H6M7 9h7M7 12.5h7M7 16h4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
       />
     </svg>
   )
@@ -512,9 +550,11 @@ function App() {
             </div>
             <div className="chart-actions">
               <button className="action-pill" onClick={() => setShowSignal(true)}>
+                <IconSignal />
                 Segnale
               </button>
               <button className="action-pill" onClick={() => setShowNews(true)}>
+                <IconNews />
                 News
               </button>
             </div>
@@ -617,8 +657,11 @@ function App() {
                       className={`row-main ${item.symbol === symbol ? 'active' : ''}`}
                       onClick={() => selectSymbol(item.symbol)}
                     >
-                      <span className="watchlist-item-label">{item.label}</span>
-                      <span className="watchlist-item-symbol">{item.symbol}</span>
+                      <span className="row-main-text">
+                        <span className="watchlist-item-label">{item.label}</span>
+                        <span className="watchlist-item-symbol">{item.symbol}</span>
+                      </span>
+                      <QuoteBadge symbol={item.symbol} />
                     </button>
                     <button
                       className="watchlist-remove"
@@ -723,6 +766,7 @@ function App() {
                       <span className="watchlist-item-label">{item.label}</span>
                       <span className="watchlist-item-symbol">{item.symbol}</span>
                     </span>
+                    {showSymbolSheet && <QuoteBadge symbol={item.symbol} />}
                   </button>
                 </li>
               ))}
@@ -737,6 +781,7 @@ function App() {
                           <span className="watchlist-item-label">{item.label}</span>
                           <span className="watchlist-item-symbol">{item.symbol}</span>
                         </span>
+                        {showSymbolSheet && <QuoteBadge symbol={item.symbol} />}
                       </button>
                     </li>
                   ))}
