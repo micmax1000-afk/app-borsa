@@ -116,6 +116,14 @@ e con `env(safe-area-inset-*)` come riserva, più `viewport-fit=cover` nel
 meta viewport. Su browser e PWA gli inset valgono `0`, quindi il layout non
 cambia.
 
+### Tasto indietro
+
+L'app ascolta l'evento `backButton` di `@capacitor/app`: il tasto indietro
+chiude nell'ordine il pannello del simbolo, il pannello del segnale tecnico e
+quello delle news, e solo quando non c'è nulla di aperto esce dall'app. Nel
+browser il listener non viene registrato, quindi resta il comportamento del
+browser.
+
 ### App ID
 
 L'identificativo del pacchetto è `com.micmax1000.appborsa` in
@@ -147,8 +155,6 @@ in CI va letto da un secret in base64.
 - Il pulsante "condividi" genera un link `?s=` che funziona nella PWA ma non
   apre l'app nativa. Per gestirlo servirebbero i deep link
   (`@capacitor/app` + intent filter).
-- Il tasto indietro di Android chiude l'app invece di tornare indietro nei
-  pannelli: si risolve con `@capacitor/app` e un listener su `backButton`.
 - Il colore delle icone di status bar e barra gesture segue il sistema; per
   allinearlo al tema chiaro/scuro dell'app servirebbe `SystemBars.setStyle()`
   chiamato dal JS quando cambia il tema.
