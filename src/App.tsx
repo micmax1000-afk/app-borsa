@@ -2,10 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
 import TradingViewWidget from './components/TradingViewWidget'
-import TechnicalAnalysisWidget from './components/TechnicalAnalysisWidget'
 import QuoteTicker from './components/QuoteTicker'
 import QuoteBadge from './components/QuoteBadge'
-import NewsWidget from './components/NewsWidget'
 import ToastContainer from './components/ToastContainer'
 import FocusTrap from './components/FocusTrap'
 import { useWatchlist, DEFAULT_ITEMS } from './hooks/useWatchlist'
@@ -20,11 +18,10 @@ type TradingViewSymbolResult = {
   exchange?: string
   description?: string
 }
-type MainView = 'chart' | 'compare' | 'more'
+type MainView = 'chart' | 'more'
 
 const STORAGE_LAST_SYMBOL = 'appBorsa:lastSymbol'
 const STORAGE_RECENTS = 'appBorsa:recents'
-const STORAGE_MULTI = 'appBorsa:multiSymbols'
 const MAX_RECENTS = 8
 
 function loadLastSymbol(fallback: string): string {
@@ -52,19 +49,6 @@ function loadRecents(): string[] {
     // ignora
   }
   return []
-}
-
-function loadMultiSymbols(fallback: string[]): string[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_MULTI)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length === 4) return parsed
-    }
-  } catch {
-    // ignora
-  }
-  return fallback
 }
 
 function labelFromSymbol(symbol: string): string {
@@ -128,90 +112,12 @@ function IconChart() {
   )
 }
 
-function IconCompare() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  )
-}
-
 function IconMore() {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <circle cx="5" cy="12" r="1.6" fill="currentColor" />
       <circle cx="12" cy="12" r="1.6" fill="currentColor" />
       <circle cx="19" cy="12" r="1.6" fill="currentColor" />
-    </svg>
-  )
-}
-
-function IconExpand() {
-  return (
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-      <path
-        d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function IconCycle() {
-  return (
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-      <path
-        d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function IconSignal() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path
-        d="M4 19a9 9 0 1 1 16 0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <path
-        d="M12 19l4.2-5.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <circle cx="12" cy="19" r="1.4" fill="currentColor" />
-    </svg>
-  )
-}
-
-function IconNews() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <rect x="3.5" y="5" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
-      <path
-        d="M17.5 9H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H6M7 9h7M7 12.5h7M7 16h4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
     </svg>
   )
 }
@@ -227,14 +133,6 @@ function App() {
   )
   const [recents, setRecents] = useState<string[]>(loadRecents)
   const [mainView, setMainView] = useState<MainView>('chart')
-  const [multiSymbols, setMultiSymbols] = useState<string[]>(() =>
-    loadMultiSymbols(
-      Array.from({ length: 4 }, (_, i) => activeList.items[i]?.symbol ?? DEFAULT_ITEMS[i % DEFAULT_ITEMS.length].symbol)
-    )
-  )
-
-  const [showSignal, setShowSignal] = useState(false)
-  const [showNews, setShowNews] = useState(false)
   const [showSymbolSheet, setShowSymbolSheet] = useState(false)
   const [query, setQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<RemoteResult[]>([])
@@ -255,10 +153,6 @@ function App() {
     localStorage.setItem(STORAGE_RECENTS, JSON.stringify(recents))
   }, [recents])
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_MULTI, JSON.stringify(multiSymbols))
-  }, [multiSymbols])
-
   // Rimuove ?s= dall'indirizzo dopo averlo letto
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -273,8 +167,6 @@ function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       setShowSymbolSheet(false)
-      setShowSignal(false)
-      setShowNews(false)
       setShowAddListDialog(false)
       setListToDelete(null)
       setQuery('')
@@ -345,10 +237,25 @@ function App() {
   )
 
   const openSymbolSheet = () => {
+    // Un solo pannello alla volta: chiudi eventuali dialog aperti.
+    setShowAddListDialog(false)
+    setListToDelete(null)
     setShowSymbolSheet(true)
     setQuery('')
     setRemoteResults([])
     setTimeout(() => searchInputRef.current?.focus(), 50)
+  }
+
+  const openAddListDialog = () => {
+    closeSymbolSheet()
+    setListToDelete(null)
+    setShowAddListDialog(true)
+  }
+
+  const requestDeleteList = (id: string) => {
+    closeSymbolSheet()
+    setShowAddListDialog(false)
+    setListToDelete(id)
   }
 
   const closeSymbolSheet = () => {
@@ -433,24 +340,6 @@ function App() {
 
   const isInWatchlist = (sym: string) => activeList.items.some((item) => item.symbol === sym)
 
-  const cycleMultiSlot = (slotIndex: number) => {
-    const pool = activeList.items.length > 0 ? activeList.items.map((i) => i.symbol) : DEFAULT_ITEMS.map((i) => i.symbol)
-    setMultiSymbols((prev) => {
-      const current = prev[slotIndex]
-      const currentIndex = pool.indexOf(current)
-      let next = pool[(currentIndex + 1) % pool.length]
-      let attempts = 0
-      while (prev.includes(next) && attempts < pool.length) {
-        const i = pool.indexOf(next)
-        next = pool[(i + 1) % pool.length]
-        attempts++
-      }
-      const copy = [...prev]
-      copy[slotIndex] = next
-      return copy
-    })
-  }
-
   const shareSymbol = async () => {
     const url = new URL(window.location.href)
     url.search = ''
@@ -480,20 +369,20 @@ function App() {
       closeSymbolSheet()
       return true
     }
-    if (showSignal) {
-      setShowSignal(false)
-      return true
-    }
-    if (showNews) {
-      setShowNews(false)
-      return true
-    }
     if (showAddListDialog) {
       setShowAddListDialog(false)
       return true
     }
     if (listToDelete) {
       setListToDelete(null)
+      return true
+    }
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined)
+      return true
+    }
+    if (mainView === 'more') {
+      setMainView('chart')
       return true
     }
     return false
@@ -548,48 +437,6 @@ function App() {
             <div className="chart-slot">
               <TradingViewWidget symbol={symbol} theme={theme} />
             </div>
-            <div className="chart-actions">
-              <button className="action-pill" onClick={() => setShowSignal(true)}>
-                <IconSignal />
-                Segnale
-              </button>
-              <button className="action-pill" onClick={() => setShowNews(true)}>
-                <IconNews />
-                News
-              </button>
-            </div>
-          </div>
-        )}
-
-        {mainView === 'compare' && (
-          <div className="multi-grid">
-            {multiSymbols.map((sym, i) => (
-              <div className="multi-cell" key={i}>
-                <div className="multi-cell-header">
-                  <span>{labelFromSymbol(sym)}</span>
-                  <button
-                    className="multi-cycle-btn"
-                    onClick={() => selectSymbol(sym)}
-                    aria-label={`Apri ${labelFromSymbol(sym)} a schermo intero`}
-                  >
-                    <IconExpand />
-                  </button>
-                  <button
-                    className="multi-cycle-btn"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      cycleMultiSlot(i)
-                    }}
-                    aria-label="Cambia simbolo"
-                  >
-                    <IconCycle />
-                  </button>
-                </div>
-                <div className="multi-cell-chart">
-                  <TradingViewWidget symbol={sym} theme={theme} compact />
-                </div>
-              </div>
-            ))}
           </div>
         )}
 
@@ -610,7 +457,7 @@ function App() {
             <section className="card">
               <div className="card-head">
                 <h2 className="card-title">Liste</h2>
-                <button className="text-btn" onClick={() => setShowAddListDialog(true)}>
+                <button className="text-btn" onClick={openAddListDialog}>
                   Nuova lista
                 </button>
               </div>
@@ -627,7 +474,7 @@ function App() {
                 ))}
               </div>
               {lists.length > 1 && (
-                <button className="list-delete" onClick={() => setListToDelete(activeList.id)}>
+                <button className="list-delete" onClick={() => requestDeleteList(activeList.id)}>
                   Elimina la lista "{activeList.name}"
                 </button>
               )}
@@ -679,11 +526,6 @@ function App() {
                 Aggiungi un simbolo
               </button>
             </section>
-
-            <p className="foot-note">
-              Il Segnale e l'analisi tecnica sono indicatori algoritmici basati su medie mobili e
-              oscillatori: non sono consigli di investimento.
-            </p>
           </div>
         )}
       </main>
@@ -698,16 +540,6 @@ function App() {
             <IconChart />
           </span>
           <span>Grafico</span>
-        </button>
-        <button
-          className={`bottom-nav-item ${mainView === 'compare' ? 'active' : ''}`}
-          onClick={() => setMainView('compare')}
-          aria-current={mainView === 'compare' ? 'page' : undefined}
-        >
-          <span className="bottom-nav-icon">
-            <IconCompare />
-          </span>
-          <span>Confronta</span>
         </button>
         <button
           className={`bottom-nav-item ${mainView === 'more' ? 'active' : ''}`}
@@ -725,6 +557,7 @@ function App() {
       <div
         className={`sheet-overlay ${showSymbolSheet ? 'open' : ''}`}
         onClick={closeSymbolSheet}
+        aria-hidden={!showSymbolSheet}
       >
         <FocusTrap active={showSymbolSheet}>
           <div
@@ -822,52 +655,6 @@ function App() {
                 <li className="search-hint">Premi Invio per aprire "{query}"</li>
               )}
             </ul>
-          </div>
-        </FocusTrap>
-      </div>
-
-      {/* Pannello segnale */}
-      <div
-        className={`signal-overlay ${showSignal ? 'open' : ''}`}
-        onClick={() => setShowSignal(false)}
-      >
-        <FocusTrap active={showSignal}>
-          <div className="signal-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="signal-panel-header">
-              <p className="signal-disclaimer">
-                Indicatore algoritmico basato su medie mobili e oscillatori — non è un consiglio di investimento
-              </p>
-              <button
-                className="signal-close"
-                onClick={() => setShowSignal(false)}
-                aria-label="Chiudi"
-              >
-                ✕
-              </button>
-            </div>
-            {showSignal && <TechnicalAnalysisWidget symbol={symbol} theme={theme} />}
-          </div>
-        </FocusTrap>
-      </div>
-
-      {/* Pannello news */}
-      <div
-        className={`signal-overlay news-overlay ${showNews ? 'open' : ''}`}
-        onClick={() => setShowNews(false)}
-      >
-        <FocusTrap active={showNews}>
-          <div className="signal-panel news-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="signal-panel-header">
-              <p className="signal-disclaimer">News · {currentLabel}</p>
-              <button
-                className="signal-close"
-                onClick={() => setShowNews(false)}
-                aria-label="Chiudi"
-              >
-                ✕
-              </button>
-            </div>
-            {showNews && <NewsWidget symbol={symbol} theme={theme} />}
           </div>
         </FocusTrap>
       </div>

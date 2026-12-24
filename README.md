@@ -32,14 +32,13 @@ Puoi anche cercare o digitare un simbolo personalizzato direttamente nell'app.
 
 ## Interfaccia
 
-La barra in basso ha tre voci:
+La barra in basso ha due voci:
 
-- **Grafico**: grafico del simbolo attivo; le pillole sotto il grafico aprono
-  Segnale e News.
-- **Confronta**: quattro grafici contemporanei, ognuno con il simbolo
-  successivo e il passaggio a schermo intero.
+- **Grafico**: grafico a tutta altezza del simbolo attivo, con prezzo e
+  variazione percentuale nella barra superiore.
 - **Altro**: tema, condivisione, gestione di liste e preferiti, aggiunta di
-  simboli.
+  simboli. Nelle liste ogni simbolo mostra prezzo e variazione percentuale
+  quando la quotazione è disponibile.
 
 Per cambiare simbolo tocca il nome in alto: si apre un foglio con ricerca,
 preferiti e recenti. Scorrendo (swipe) sul nome si passa al simbolo
@@ -120,10 +119,10 @@ cambia.
 ### Tasto indietro
 
 L'app ascolta l'evento `backButton` di `@capacitor/app`: il tasto indietro
-chiude nell'ordine il pannello del simbolo, il pannello del segnale tecnico e
-quello delle news, e solo quando non c'è nulla di aperto esce dall'app. Nel
-browser il listener non viene registrato, quindi resta il comportamento del
-browser.
+chiude prima il foglio o il dialog aperto, poi esce dall'eventuale schermo
+intero del grafico, da **Altro** torna a **Grafico** e solo alla fine esce
+dall'app. Nel browser il listener non viene registrato, quindi resta il
+comportamento del browser.
 
 ### App ID
 
@@ -153,9 +152,10 @@ in CI va letto da un secret in base64.
 - La ricerca simboli chiama `symbol-search.tradingview.com` dal WebView. Se
   l'endpoint non risponde per la nuova origine, resta l'inserimento manuale
   del simbolo (già previsto).
-- La quotazione in barra superiore chiama `scanner.tradingview.com` dal
-  WebView. Se l'endpoint non risponde, la barra resta senza prezzo mentre il
-  resto dell'app continua a funzionare.
+- Le quotazioni (barra superiore e liste) chiamano
+  `scanner.tradingview.com`: su Android con la richiesta HTTP nativa di
+  Capacitor, nel browser con `fetch`. Se l'endpoint non risponde, le righe
+  restano senza prezzo mentre il resto dell'app continua a funzionare.
 - Il colore delle icone di status bar e barra gesture segue il sistema; per
   allinearlo al tema chiaro/scuro dell'app servirebbe `SystemBars.setStyle()`
   chiamato dal JS quando cambia il tema.
